@@ -161,6 +161,9 @@ prompt_test_system_variant() {
     msg_info "  Flashing ${label} build to ${device_user}@${device_ip}..."
     ./scripts/flash_system.sh -r "$device_ip" -u "$device_user" --sku "$sku"
 
+    msg_info "  Running ${label} USB rebind leak test..."
+    ./scripts/test_usb_rebind_leak.sh -r "$device_ip" -u "$device_user"
+
     msg_info "  Running ${label} E2E tests..."
     ./scripts/run_e2e_tests.sh "${test_args[@]}"
 }
