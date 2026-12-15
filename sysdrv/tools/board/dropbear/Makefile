@@ -8,8 +8,8 @@ export LC_ALL=C
 SHELL:=/bin/bash
 
 CURRENT_DIR := $(shell pwd)
-PKG_TARBALL := dropbear-2025.88.tar.bz2
-PKG_NAME := dropbear-2025.88
+PKG_TARBALL := dropbear-2026.95.tar.bz2
+PKG_NAME := dropbear-2026.95
 PKG_BIN := out
 
 PKG_DEP_ZLIB := $(CURRENT_DIR)/../toolkits/zlib
@@ -27,6 +27,7 @@ all:
 			CFLAGS="$(SYSDRV_CROSS_CFLAGS) -I$(PKG_DEP_ZLIB)/out/include" \
 			LDFLAGS="$(SYSDRV_CROSS_CFLAGS) -L$(PKG_DEP_ZLIB)/out/lib" \
 			--prefix=$(CURRENT_DIR)/$(PKG_BIN) \
+			--enable-bundled-libtom \
 			$(PKG_CONF_OPTS) \
 			runstatedir=/run \
 			--disable-dependency-tracking \
