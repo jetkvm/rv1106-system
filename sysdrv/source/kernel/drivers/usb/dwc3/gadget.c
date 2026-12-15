@@ -2364,6 +2364,9 @@ static int dwc3_gadget_ep_set_wedge(struct usb_ep *ep)
 		ret = __dwc3_gadget_ep0_set_halt(ep, 1);
 	else
 		ret = __dwc3_gadget_ep_set_halt(dep, 1, false);
+
+	if (ret == -ESHUTDOWN)
+		dep->flags &= ~DWC3_EP_WEDGE;
 	spin_unlock_irqrestore(&dwc->lock, flags);
 
 	return ret;
