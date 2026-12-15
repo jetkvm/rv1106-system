@@ -2251,6 +2251,12 @@ int __dwc3_gadget_ep_set_halt(struct dwc3_ep *dep, int value, int protocol)
 	int					ret;
 	struct dwc3_vendor *vdwc = container_of(dwc, struct dwc3_vendor, dwc);
 
+	if (!dep->endpoint.desc) {
+		dev_dbg(dwc->dev, "%s: can't halt disabled endpoint\n",
+				dep->name);
+		return -ESHUTDOWN;
+	}
+
 	if (usb_endpoint_xfer_isoc(dep->endpoint.desc)) {
 		dev_err(dwc->dev, "%s is of Isochronous type\n", dep->name);
 		return -EINVAL;
@@ -2358,6 +2364,9 @@ static int dwc3_gadget_ep_set_wedge(struct usb_ep *ep)
 		ret = __dwc3_gadget_ep0_set_halt(ep, 1);
 	else
 		ret = __dwc3_gadget_ep_set_halt(dep, 1, false);
+
+	if (ret == -ESHUTDOWN)
+		dep->flags &= ~DWC3_EP_WEDGE;
 	spin_unlock_irqrestore(&dwc->lock, flags);
 
 	return ret;
