@@ -752,8 +752,8 @@ static inline void enable_stream(struct v4l2_subdev *sd, bool enable)
 	}
 
 	mutex_lock(&state->confctl_mutex);
-	i2c_wr16_and_or(sd, CONFCTL, ~(MASK_VBUFEN | MASK_ABUFEN),
-			enable ? (MASK_VBUFEN | MASK_ABUFEN) : 0x0);
+	i2c_wr16_and_or(sd, CONFCTL, ~MASK_VBUFEN,
+			enable ? MASK_VBUFEN : 0x0);
 	mutex_unlock(&state->confctl_mutex);
 }
 
@@ -782,7 +782,8 @@ static int tc35874x_set_sleep_mode(struct v4l2_subdev *sd, bool enable)
 
 		/* configure as sleep mode (not deep sleep) */
 		mutex_lock(&state->confctl_mutex);
-		i2c_wr16_and_or(sd, CONFCTL, (u16)~MASK_PWRISO, 0x0000); // PWRISO=0
+		i2c_wr16_and_or(sd, CONFCTL,
+				(u16)~(MASK_PWRISO | MASK_ABUFEN), 0x0000);
 		mutex_unlock(&state->confctl_mutex);
 
 		/* use existing sleep mode function */
@@ -823,6 +824,11 @@ static int tc35874x_set_sleep_mode(struct v4l2_subdev *sd, bool enable)
 		/* re-enable interrupts */
 		tc35874x_enable_interrupts(sd, tx_5v_power_present(sd));
 		i2c_wr16(sd, INTMASK, ~(MASK_HDMI_MSK | MASK_CSI_MSK) & 0xffff);
+
+		mutex_lock(&state->confctl_mutex);
+		i2c_wr16_and_or(sd, CONFCTL, ~MASK_ABUFEN, MASK_ABUFEN);
+		mutex_unlock(&state->confctl_mutex);
+		i2c_wr8(sd, CMD_AUD, MASK_CMD_BUFINIT);
 
 		/* restart streaming if it was previously enabled */
 		if (state->streaming)
@@ -1104,15 +1110,20 @@ static void tc35874x_set_hdmi_audio(struct v4l2_subdev *sd)
 	i2c_wr8(sd, FS_MUTE, MASK_FS_NO_MUTE);
 	i2c_wr8(sd, FS_IMODE, MASK_NLPCM_SMODE | MASK_FS_SMODE);
 	i2c_wr8(sd, ACR_MODE, MASK_CTS_MODE);
-	i2c_wr8(sd, ACR_MDF0, MASK_ACR_L2MDF_122_PPM | MASK_ACR_L1MDF_122_PPM);
-	i2c_wr8(sd, ACR_MDF1, MASK_ACR_L3MDF_244_PPM);
+	i2c_wr8(sd, ACR_MDF0, MASK_ACR_L2MDF_1976_PPM | MASK_ACR_L1MDF_976_PPM);
+	i2c_wr8(sd, ACR_MDF1, MASK_ACR_L3MDF_3906_PPM);
 	i2c_wr8(sd, SDO_MODE1, MASK_SDO_BIT_LENG_24BIT | MASK_SDO_FMT_I2S);
 	i2c_wr8(sd, DIV_MODE, SET_DIV_DLY_MS(600));
 
 	mutex_lock(&state->confctl_mutex);
-	i2c_wr16_and_or(sd, CONFCTL, 0xffff, MASK_AUDCHNUM_2 |
-			MASK_AUDOUTSEL_I2S | MASK_AUTOINDEX);
+	i2c_wr16_and_or(sd, CONFCTL,
+			~(MASK_AUDCHNUM | MASK_AUDOUTSEL |
+			  MASK_AUTOINDEX | MASK_ABUFEN),
+			MASK_AUDCHNUM_2 | MASK_AUDOUTSEL_I2S |
+			MASK_AUTOINDEX | MASK_ABUFEN);
 	mutex_unlock(&state->confctl_mutex);
+
+	i2c_wr8(sd, CMD_AUD, MASK_CMD_BUFINIT);
 }
 
 static void tc35874x_set_hdmi_info_frame_mode(struct v4l2_subdev *sd)
@@ -1185,6 +1196,8 @@ static void tc35874x_format_change(struct v4l2_subdev *sd)
 			/* automaticly set timing rather than set by userspace */
 			tc35874x_s_dv_timings(sd, &timings);
 		}
+
+		i2c_wr8(sd, CMD_AUD, MASK_CMD_BUFINIT);
 
 		v4l2_print_dv_timings(sd->name,
 				"tc35874x_format_change: New format: ",
@@ -1412,6 +1425,7 @@ static void tc35874x_hdmi_sys_int_handler(struct v4l2_subdev *sd, bool *handled)
 
 		/* Register is reset in DVI mode (REF_01, c. 6.6.41) */
 		i2c_wr8(sd, ANA_CTL, MASK_APPL_PCSX_NORMAL | MASK_ANALOG_ON);
+		i2c_wr8(sd, CMD_AUD, MASK_CMD_BUFINIT);
 
 		sys_int &= ~MASK_I_HDMI;
 		if (handled)
